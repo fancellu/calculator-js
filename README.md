@@ -47,7 +47,7 @@ A feature-rich web-based calculator application built with HTML, CSS, and JavaSc
 
 ## Preview
 
-[Click here to Preview](http://htmlpreview.github.io/?https://github.com/fancellu/calculator-js/blob/main/index.html)
+[Click here to Preview](https://fancellu.github.io/calculator-js/)
 
 ## How to Use
 
