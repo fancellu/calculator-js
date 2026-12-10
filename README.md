@@ -64,7 +64,7 @@ A feature-rich web-based calculator application built with HTML, CSS, and JavaSc
 
 ## Known Issues & Limitations
 
-*   **No Expression Evaluation (PEMDAS/BODMAS):** Calculations are performed immediately or sequentially based on operator input. Complex expressions like `2 + 3 * 4` are evaluated as `(2 + 3) * 4 = 20`, not `2 + (3 * 4) = 14`. Parentheses buttons are present but not functional.
+*   **No Expression Evaluation (PEMDAS/BODMAS):** Calculations are performed immediately or sequentially based on operator input. Complex expressions like `2 + 3 * 4` are evaluated as `(2 + 3) * 4 = 20`, not `2 + (3 * 4) = 14`. Parentheses are not supported.
 *   **Trigonometry Mode:** Assumes Degree input for `sin`, `cos`, `tan`. No option to switch to Radians or Gradians.
 *   **Limited Functions:** Does not include advanced functions like memory (M+, M-, MR), factorials, hyperbolic trig functions, modulo, etc.
 *   **Precision:** While basic floating-point display issues are addressed, complex scientific calculations might still encounter precision limitations inherent in standard JavaScript numbers. Switching very large `BigInt` values from Programmer mode to Standard/Scientific might lose precision.

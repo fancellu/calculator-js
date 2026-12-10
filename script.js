@@ -20,6 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentMode = 'standard';   // 'standard', 'scientific', 'programmer'
     let currentBase = 10;           // 10, 16, 2, 8 (Used ONLY for display/input validation)
     let shouldResetScreen = false;  // Flag to clear screen on next number input
+    let awaitingOperand = false;    // True after an operator, until a second operand is supplied
     let displayValue = '0';         // Cache the currently displayed value
 
     // --- Core Display Logic ---
@@ -57,7 +58,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 console.warn("Formatting non-finite number:", result);
                 return "Error";
             }
-            const roundedResult = parseFloat(result.toFixed(12));
+            // Round to 15 significant digits to hide float noise (e.g. 0.1 + 0.2)
+            // without truncating very small or very large values
+            const roundedResult = parseFloat(result.toPrecision(15));
             return roundedResult.toString(10);
         }
         console.error("Unexpected type in formatResult:", typeof result, result);
@@ -84,13 +87,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     internalCurrentInput = '0';
                 } else {
                     // Parse the potentially non-base-10 display string back to base-10 BigInt string
-                    internalCurrentInput = BigInt(parseInt(newDisplayValue, currentBase)).toString(10);
+                    internalCurrentInput = parseBigIntInBase(newDisplayValue, currentBase);
                 }
             } else {
                 // Standard/Scientific: The new display value *is* the base-10 value
                 internalCurrentInput = newDisplayValue === '' ? '0' : newDisplayValue;
             }
             shouldResetScreen = false; // We've started typing a new number
+            awaitingOperand = false;
         } catch (e) {
             console.error("Error parsing appended number:", e);
             internalCurrentInput = 'Error';
@@ -107,6 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
             internalCurrentInput += '.';
             shouldResetScreen = false; // Ensure flag is off if just adding decimal
         }
+        awaitingOperand = false;
         updateDisplay();
     }
 
@@ -123,7 +128,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             try {
                 if (currentMode === 'programmer') {
-                    internalCurrentInput = BigInt(parseInt(newDisplayValue, currentBase)).toString(10);
+                    internalCurrentInput = parseBigIntInBase(newDisplayValue, currentBase);
                 } else {
                     internalCurrentInput = newDisplayValue; // Already base-10
                 }
@@ -140,6 +145,7 @@ document.addEventListener('DOMContentLoaded', () => {
         internalPreviousInput = '';
         operation = null;
         shouldResetScreen = false;
+        awaitingOperand = false;
         updateDisplay();
     }
 
@@ -153,7 +159,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // If an operation is pending and a second operand has been entered, calculate first
-        if (operation !== null && internalPreviousInput !== '' && !shouldResetScreen) {
+        if (operation !== null && internalPreviousInput !== '' && !awaitingOperand) {
             if (!calculate()) return; // Stop if intermediate calculation failed
         }
         // If switching operation after entering first number, just update operation
@@ -161,14 +167,16 @@ document.addEventListener('DOMContentLoaded', () => {
         if (internalCurrentInput !== 'Error') { // Ensure we don't store "Error" as previous input
             internalPreviousInput = internalCurrentInput;
             operation = op;
-            shouldResetScreen = true; // Expecting next operand
+            shouldResetScreen = true; // Next digit starts a new number
+            awaitingOperand = true;   // Expecting next operand
+            updateButtonStates();
         }
     }
 
     function calculate() {
         // Guard clauses
         if (operation === null || internalPreviousInput === '') return false;
-        if (shouldResetScreen) { console.log("Calculate: Second operand not entered."); return false; }
+        if (awaitingOperand) { console.log("Calculate: Second operand not entered."); return false; }
         if (internalCurrentInput === 'Error') return false;
 
         let result;
@@ -247,9 +255,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 case '~': result = ~value; break;
                 // Scientific
                 case 'sqrt': if (value < 0) throw new Error("Invalid input for sqrt"); result = Math.sqrt(value); break;
-                case 'sin': result = Math.sin(degreesToRadians(value)); break;
-                case 'cos': result = Math.cos(degreesToRadians(value)); break;
-                case 'tan': result = Math.tan(degreesToRadians(value)); break;
+                case 'sin': result = snapToZero(Math.sin(degreesToRadians(value))); break;
+                case 'cos': result = snapToZero(Math.cos(degreesToRadians(value))); break;
+                case 'tan': result = snapToZero(Math.tan(degreesToRadians(value))); break;
                 case 'log': if (value <= 0) throw new Error("Invalid input for log"); result = Math.log10(value); break;
                 case 'ln': if (value <= 0) throw new Error("Invalid input for ln"); result = Math.log(value); break;
                 default: throw new Error(`Unknown function: ${func}`);
@@ -257,9 +265,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
             internalCurrentInput = formatResult(result); // Format and store result
 
-            internalPreviousInput = ''; // Reset state after function
-            operation = null;
+            // Result becomes the current operand; any pending operation is kept
             shouldResetScreen = true;
+            awaitingOperand = false;
 
         } catch (error) {
             console.error("Function Error:", error);
@@ -290,6 +298,7 @@ document.addEventListener('DOMContentLoaded', () => {
         internalPreviousInput = '';
         operation = null;
         shouldResetScreen = true;
+        awaitingOperand = false;
 
         // Adjust preserved value if needed
         if (preservedValue === 'Error') {
@@ -300,10 +309,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (newMode === 'programmer' && (oldMode === 'standard' || oldMode === 'scientific')) {
                 // Truncate decimals when entering programmer mode
                 try {
-                    let numStr = internalCurrentInput.includes('.') ? internalCurrentInput : internalCurrentInput + ".0";
-                    const num = parseFloat(numStr);
-                    internalCurrentInput = Math.trunc(num).toString();
-                    BigInt(internalCurrentInput); // Validate
+                    // BigInt(number) handles values Number prints in exponent form (e.g. 1e+21)
+                    internalCurrentInput = BigInt(Math.trunc(parseFloat(internalCurrentInput))).toString();
                 } catch (e) {
                     console.error("Error truncating/validating for Programmer mode:", e, internalCurrentInput);
                     internalCurrentInput = '0'; // Reset on error
@@ -345,13 +352,26 @@ document.addEventListener('DOMContentLoaded', () => {
     function getBaseName(base) { switch (base) { case 16: return 'HEX'; case 2: return 'BIN'; case 8: return 'OCT'; default: return 'DEC'; } }
     function isValidForBase(digit, base) { if (!digit) return false; const upperDigit = digit.toUpperCase(); if (base === 16) return /^[0-9A-F]$/.test(upperDigit); if (base === 10) return /^[0-9]$/.test(upperDigit); if (base === 8) return /^[0-7]$/.test(upperDigit); if (base === 2) return /^[01]$/.test(upperDigit); return false; }
     function degreesToRadians(degrees) { return degrees * (Math.PI / 180); }
-    function handlePi() { if (currentMode === 'programmer') return; internalCurrentInput = formatResult(Math.PI); shouldResetScreen = true; updateDisplay(); } // Use formatResult for Pi too
+    // Trig results like cos(90) come out as ~6e-17; treat those as exact zero
+    function snapToZero(x) { return Math.abs(x) < 1e-12 ? 0 : x; }
+    // Parse a (possibly negative) string in the given base directly to BigInt, without
+    // going through Number (which would lose precision above 2^53). Returns a base-10 string.
+    function parseBigIntInBase(str, base) {
+        const negative = str.startsWith('-');
+        const digits = negative ? str.slice(1) : str;
+        const prefix = { 2: '0b', 8: '0o', 10: '', 16: '0x' }[base];
+        if (prefix === undefined) throw new Error(`Unsupported base: ${base}`);
+        const value = BigInt(prefix + digits);
+        return (negative ? -value : value).toString(10);
+    }
+    function handlePi() { if (currentMode === 'programmer') return; internalCurrentInput = String(Math.PI); shouldResetScreen = true; awaitingOperand = false; updateDisplay(); } // Full precision so later calculations aren't skewed
     function toggleSign() {
         if (internalCurrentInput === 'Error' || internalCurrentInput === '0') return;
         try {
             if (currentMode === 'programmer') internalCurrentInput = (BigInt(internalCurrentInput) * -1n).toString();
-            else internalCurrentInput = (parseFloat(internalCurrentInput) * -1).toString();
-            // We don't format here, just toggling sign of the internal value
+            // Flip the sign on the string itself, so typed input (e.g. "3." or "0.0000001")
+            // is never re-formatted through a float into exponent notation
+            else internalCurrentInput = internalCurrentInput.startsWith('-') ? internalCurrentInput.slice(1) : '-' + internalCurrentInput;
         } catch (e) { console.error("Error toggling sign:", e); internalCurrentInput = 'Error'; }
         updateDisplay();
     }
@@ -359,7 +379,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Button State Management ---
     function updateButtonStates() {
         const isError = internalCurrentInput === 'Error';
-        const waitingForSecondOperand = (operation !== null && shouldResetScreen);
+        const waitingForSecondOperand = (operation !== null && awaitingOperand);
 
         allButtons.forEach(button => {
             const action = button.dataset.action;
@@ -377,7 +397,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (action === 'sign' && internalCurrentInput === '0') disabled = true; // Disable +/- for 0
             }
             // Disable equals unless ready for calculation
-            if (action === 'equals' && (operation === null || internalPreviousInput === '' || shouldResetScreen)) {
+            if (action === 'equals' && (operation === null || internalPreviousInput === '' || awaitingOperand)) {
                 disabled = true;
             }
             // Disable operators if waiting for second operand (prevents e.g., 5 + + 3)
@@ -410,7 +430,6 @@ document.addEventListener('DOMContentLoaded', () => {
             case 'function': handleFunction(value); break;
             case 'pi': handlePi(); break;
             case 'sign': toggleSign(); break;
-            case 'parenthesis': console.warn("Parenthesis logic not implemented"); break;
             case 'equals': calculate(); break;
             case 'clear': clearAll(); break;
             case 'delete': deleteLast(); break;
@@ -441,7 +460,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'Enter':{action:'equals'},'=':{action:'equals'},'Backspace':{action:'delete'},'Delete':{action:'delete'},'Escape':{action:'clear'},
         '&':{action:'bitwise',value:'&'},'|':{action:'bitwise',value:'|'},'^':{action:'bitwise',value:'^'},'~':{action:'bitwise',value:'~'},
         'p':{action:'operator',value:'pow'},'%':{action:'operator',value:'%'},
-        'r':{action:'function',value:'sqrt'},'l':{action:'function',value:'log'},'n':{action:'function',value:'ln'},'(': { action: 'parenthesis', value: '(' }, ')': { action: 'parenthesis', value: ')' },
+        'r':{action:'function',value:'sqrt'},'l':{action:'function',value:'log'},'n':{action:'function',value:'ln'},
         '<': {action: 'bitwise', value: '<<'}, '>': {action: 'bitwise', value: '>>'} // Shift keys might require Shift modifier check
     };
     function findButton(action, value) {
@@ -452,6 +471,8 @@ document.addEventListener('DOMContentLoaded', () => {
         return null;
     }
     window.addEventListener('keydown', (event) => {
+        // Leave browser/OS shortcuts (Ctrl+R, Ctrl+C, Cmd+L, ...) alone
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
         const key = event.key; let mappedAction = keyMap[key];
         // Mode-specific key overrides
         if (currentMode === 'programmer'){ if(key==='^') mappedAction={action:'bitwise',value:'^'}; if(key==='~') mappedAction={action:'bitwise',value:'~'}; if(key==='<') mappedAction={action:'bitwise',value:'<<'}; if(key==='>') mappedAction={action:'bitwise',value:'>>'}; }

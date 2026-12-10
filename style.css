@@ -18,7 +18,7 @@
     --operator-bg: #e8e8e8;
     --special-op-bg: #d6d6d6; /* AC, DEL */
     --equals-bg: #ff9f0a;
-    --equals-text: white;
+    --equals-text: #111; /* white on orange fails WCAG AA */
     --equals-hover-bg: #f5b041;
     --equals-active-bg: #e08e0b;
     --disabled-bg: #f8f8f8;
@@ -28,7 +28,7 @@
     --prog-hex-hover-bg: #cce7ff;
     --base-btn-bg: #f0f0f0;
     --base-btn-border: #ccc;
-    --base-btn-active-bg: #a0a0a0;
+    --base-btn-active-bg: #606060; /* white text needs >= 4.5:1 */
     --base-btn-active-text: white;
     --base-btn-active-border: #888;
     --switch-bg: #ccc;
@@ -98,6 +98,7 @@ body {
     align-items: center;
     justify-content: space-between;
     background-color: var(--controls-bg);
+    color: var(--button-text);
     font-size: 0.9em;
     flex-wrap: wrap;
     gap: 10px;
@@ -117,6 +118,7 @@ body {
     font-size: 0.8em;
     border: 1px solid var(--base-btn-border);
     background-color: var(--base-btn-bg);
+    color: var(--button-text);
     cursor: pointer;
     border-radius: 4px;
     transition: background-color var(--transition-speed) ease, border-color var(--transition-speed) ease;
@@ -130,8 +132,8 @@ body {
 
 .buttons {
     display: grid;
-    /* Define a robust grid structure */
-    grid-template-columns: repeat(5, 1fr); /* Start with 5 columns for Sci/Prog flexibility */
+    /* 4 columns in every mode; buttons flow in source order (see index.html) */
+    grid-template-columns: repeat(4, 1fr);
     gap: 1px;
     background-color: var(--grid-gap-bg);
 }
@@ -149,66 +151,14 @@ body {
     justify-content: center;
     align-items: center;
     transition: background-color var(--transition-speed) ease, color var(--transition-speed) ease;
-    grid-column: auto / span 1; /* Default span */
-    grid-row: auto / span 1; /* Default span */
 }
 
-/* Ensure hidden buttons don't take up visual space but keep grid structure */
-.buttons button.hidden {
-    display: none; /* Completely remove from layout */
-    /* visibility: hidden; /* Alt: Keeps space, might be worse */
-    /* pointer-events: none; */
-}
+.buttons button.span-2 { grid-column: span 2; }
 
-
-/* --- Specific Button Placements & Spans (CRITICAL for Layout) --- */
-
-/* Scientific & Programmer Top Rows (5 columns) */
-.buttons .scientific-feature,
-.buttons .programmer-feature:not(.hex-digit):not([data-value="~"]) { /* Target top prog buttons */
-    /* These naturally flow into the 5 columns */
-}
-
-/* Programmer Hex Digits (may need specific placing if 5 columns aren't enough) */
+/* Programmer Hex Digits */
 .buttons .hex-digit {
     background-color: var(--prog-hex-bg);
 }
-.buttons .hex-digit:hover { background-color: var(--prog-hex-hover-bg); }
-/* If hex digits need their own row / spanning: */
-.buttons button[data-value="A"] { grid-column: 1 / 2; } /* Example placing */
-.buttons button[data-value="B"] { grid-column: 2 / 3; }
-.buttons button[data-value="C"] { grid-column: 3 / 4; }
-.buttons button[data-value="D"] { grid-column: 4 / 5; }
-.buttons button[data-value="E"] { grid-column: 5 / 6; }
-.buttons button[data-value="F"] { grid-column: 1 / 2; grid-row: auto; } /* Example wrap */
-
-/* STANDARD Buttons - Force into 4-column layout within the 5-column grid */
-/* Place standard buttons explicitly, assuming they start after the feature rows */
-.buttons button[data-value="~"] { grid-column: 1 / 2; } /* Prog NOT */
-.buttons button[data-action="clear"] { grid-column: 2 / 3; }
-.buttons button[data-action="delete"] { grid-column: 3 / 4; }
-.buttons button[data-value="/"] { grid-column: 5 / 6; } /* OPERATOR Col 5 */
-
-.buttons button[data-value="7"] { grid-column: 1 / 2; }
-.buttons button[data-value="8"] { grid-column: 2 / 3; }
-.buttons button[data-value="9"] { grid-column: 3 / 4; }
-.buttons button[data-value="*"] { grid-column: 5 / 6; } /* OPERATOR Col 5 */
-
-.buttons button[data-value="4"] { grid-column: 1 / 2; }
-.buttons button[data-value="5"] { grid-column: 2 / 3; }
-.buttons button[data-value="6"] { grid-column: 3 / 4; }
-.buttons button[data-value="-"] { grid-column: 5 / 6; } /* OPERATOR Col 5 */
-
-.buttons button[data-value="1"] { grid-column: 1 / 2; }
-.buttons button[data-value="2"] { grid-column: 2 / 3; }
-.buttons button[data-value="3"] { grid-column: 3 / 4; }
-.buttons button[data-value="+"] { grid-column: 5 / 6; } /* OPERATOR Col 5 */
-
-.buttons button[data-action="sign"] { grid-column: 1 / 2; }
-.buttons button[data-value="0"] { grid-column: 2 / 3; }
-.buttons button[data-action="decimal"] { grid-column: 3 / 4; }
-.buttons button[data-action="equals"] { grid-column: 5 / 6; } /* EQUALS Col 5 */
-
 
 /* Standard Operator Styling */
 .buttons button.operator { background-color: var(--operator-bg); }
@@ -218,8 +168,6 @@ body {
     background-color: var(--equals-bg);
     color: var(--equals-text);
 }
-.buttons button.equals:hover { background-color: var(--equals-hover-bg); }
-.buttons button.equals:active { background-color: var(--equals-active-bg); }
 
 /* Hover/Active base styles */
 .buttons button:hover:not(:disabled) {
@@ -229,6 +177,10 @@ body {
     background-color: var(--button-active-bg);
     box-shadow: var(--button-shadow);
 }
+/* Variants must match the base rules' specificity (incl. :not(:disabled)) to win */
+.buttons button.hex-digit:hover:not(:disabled) { background-color: var(--prog-hex-hover-bg); }
+.buttons button.equals:hover:not(:disabled) { background-color: var(--equals-hover-bg); }
+.buttons button.equals:active:not(:disabled) { background-color: var(--equals-active-bg); }
 
 /* Disabled state */
 .buttons button:disabled {
@@ -291,7 +243,7 @@ body.dark-mode {
     --prog-hex-hover-bg: #4a6a88;
     --base-btn-bg: #505356;
     --base-btn-border: #666;
-    --base-btn-active-bg: #777a7d;
+    --base-btn-active-bg: #5a5d60;
     --base-btn-active-text: #eee;
     --base-btn-active-border: #888;
     --switch-bg: #555;
@@ -317,47 +269,6 @@ body.dark-mode .buttons button:disabled {
     #base-controls { justify-content: center; }
     .display { padding-top: 50px; } /* More space for switch + mode */
     .display .mode-display { top: 35px; left: 10px; /* Adjust position */ }
-
-    /* Adjust grid columns for smaller screens if 5 is too wide */
-    .buttons { grid-template-columns: repeat(4, 1fr); } /* Force 4 columns on small screens */
-
-    /* Re-evaluate placements for 4 columns */
-    /* --- Standard Buttons 4-col --- */
-    .buttons button[data-value="~"] { grid-column: 1 / 2; }
-    .buttons button[data-action="clear"] { grid-column: 2 / 3; }
-    .buttons button[data-action="delete"] { grid-column: 3 / 4; }
-    .buttons button[data-value="/"] { grid-column: 4 / 5; } /* OPERATOR Col 4 */
-
-    .buttons button[data-value="7"] { grid-column: 1 / 2; }
-    .buttons button[data-value="8"] { grid-column: 2 / 3; }
-    .buttons button[data-value="9"] { grid-column: 3 / 4; }
-    .buttons button[data-value="*"] { grid-column: 4 / 5; } /* OPERATOR Col 4 */
-
-    .buttons button[data-value="4"] { grid-column: 1 / 2; }
-    .buttons button[data-value="5"] { grid-column: 2 / 3; }
-    .buttons button[data-value="6"] { grid-column: 3 / 4; }
-    .buttons button[data-value="-"] { grid-column: 4 / 5; } /* OPERATOR Col 4 */
-
-    .buttons button[data-value="1"] { grid-column: 1 / 2; }
-    .buttons button[data-value="2"] { grid-column: 2 / 3; }
-    .buttons button[data-value="3"] { grid-column: 3 / 4; }
-    .buttons button[data-value="+"] { grid-column: 4 / 5; } /* OPERATOR Col 4 */
-
-    .buttons button[data-action="sign"] { grid-column: 1 / 2; }
-    .buttons button[data-value="0"] { grid-column: 2 / 3; }
-    .buttons button[data-action="decimal"] { grid-column: 3 / 4; }
-    .buttons button[data-action="equals"] { grid-column: 4 / 5; } /* EQUALS Col 4 */
-
-    /* How to handle Sci/Prog buttons in 4 cols? Maybe fewer visible? Or more rows */
-    /* Example: Force Sci/Prog into 4 columns */
-    .buttons .scientific-feature,
-    .buttons .programmer-feature:not(.hex-digit) {
-        /* Adjust placement if needed when forced to 4 cols */
-    }
-    .buttons .hex-digit {
-        /* Adjust placement for 4 cols */
-        /* e.g., grid-column: auto; */ /* Let them flow naturally */
-    }
 }
 
 /* Keypress feedback */
@@ -367,13 +278,6 @@ body.dark-mode .buttons button:disabled {
     filter: brightness(0.9);
 }
 
-/* Add this rule to style.css */
-
-.controls > .hidden {
-    display: none !important; /* Be more specific for direct children of .controls */
-}
-
-/* Ensure the general .hidden rule still exists */
 .hidden {
     display: none !important;
 }
